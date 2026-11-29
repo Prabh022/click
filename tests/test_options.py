@@ -1199,9 +1199,41 @@ def test_missing_envvar_sequence(runner, envvar, expected):
     assert f"Error: Missing option {expected}." in result.output
 
 
+def test_missing_envvar_auto_prefix(runner):
+    """The error hint shows the env var derived from ``auto_envvar_prefix``."""
+    option = click.Option(["--foo"], show_envvar=True, required=True)
+    result = runner.invoke(
+        click.Command("cli", params=[option]), [], auto_envvar_prefix="TEST"
+    )
+    assert result.exit_code == 2
+    assert "Error: Missing option '--foo' (env var: 'TEST_FOO')." in result.output
+
+    # An explicit envvar takes precedence over the derived one.
+    option = click.Option(
+        ["--foo"], envvar="BAR", show_envvar=True, required=True
+    )
+    result = runner.invoke(
+        click.Command("cli", params=[option]), [], auto_envvar_prefix="TEST"
+    )
+    assert result.exit_code == 2
+    assert "Error: Missing option '--foo' (env var: 'BAR')." in result.output
+    # A bad value also shows the derived env var.
+    option = click.Option(
+        ["--foo"], type=int, show_envvar=True, required=True
+    )
+    result = runner.invoke(
+        click.Command("cli", params=[option]),
+        ["--foo", "abc"],
+        auto_envvar_prefix="TEST",
+    )
+    assert result.exit_code == 2
+    assert "'--foo' (env var: 'TEST_FOO')" in result.output
+
+
 def test_case_insensitive_choice(runner):
     @click.command()
     @click.option("--foo", type=click.Choice(["Orange", "Apple"], case_sensitive=False))
+    
     def cmd(foo):
         click.echo(foo)
 
